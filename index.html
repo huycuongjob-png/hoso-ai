@@ -60,7 +60,10 @@
 
       <!-- Khu vực Upload 3 nhóm tài liệu -->
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <h2 class="font-bold text-sm navy-text uppercase tracking-wider border-b pb-2">2. Phân loại hình ảnh & tài liệu hồ sơ</h2>
+        <div class="flex justify-between items-center border-b pb-2">
+          <h2 class="font-bold text-sm navy-text uppercase tracking-wider">2. Phân loại hình ảnh & tài liệu hồ sơ</h2>
+          <a id="driveFolderLink" href="#" target="_blank" class="hidden text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold px-2.5 py-1 rounded">📁 Mở ảnh trên Google Drive ↗</a>
+        </div>
 
         <!-- Nhóm 1: HSPL -->
         <div class="p-3.5 bg-slate-50 rounded-lg border border-dashed border-slate-300">
@@ -165,8 +168,8 @@
 
         <!-- Nút hành động -->
         <div class="mt-5 pt-4 border-t space-y-2">
-          <button onclick="saveRecord()" class="w-full navy-bg hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-lg shadow transition">
-            💾 Lưu Hồ Sơ (Máy + Đồng bộ Sheet)
+          <button onclick="saveRecord()" id="saveBtn" class="w-full navy-bg hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-lg shadow transition">
+            💾 Lưu Hồ Sơ (Máy + Drive & Sheet)
           </button>
           <div class="grid grid-cols-2 gap-2">
             <button onclick="copyFormattedText()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition">
@@ -228,6 +231,7 @@
 
   <script>
     let currentRecordId = null;
+    let currentDriveUrl = '';
     let imagesState = { phaply: [], tongquan: [], hientrang: [] };
     let docsState = [];
     let db;
@@ -269,7 +273,7 @@
       document.getElementById('syncUrlInput').value = syncUrl;
 
       const btn = document.getElementById('apiStatusBtn');
-      if (key) {
+      if (key || syncUrl) {
         btn.innerText = syncUrl ? '✅ Key + Đồng bộ' : '✅ Đã gắn API Key';
         btn.className = 'text-xs bg-emerald-500 text-white px-3 py-1.5 rounded font-semibold transition';
       }
@@ -286,8 +290,7 @@
       const model = document.getElementById('modelInput').value.trim() || 'gemini-3.5-flash-lite';
       const syncUrl = document.getElementById('syncUrlInput').value.trim();
 
-      if (!key) return alert('Vui lòng nhập API Key!');
-      localStorage.setItem('GEMINI_API_KEY', key);
+      if (key) localStorage.setItem('GEMINI_API_KEY', key);
       localStorage.setItem('GEMINI_MODEL', model);
       if (syncUrl) {
         localStorage.setItem('SYNC_SCRIPT_URL', syncUrl);
@@ -297,6 +300,17 @@
       checkApiKeyStatus();
       toggleApiModal();
       if (syncUrl) syncFromSheet(true);
+    }
+
+    function updateDriveLinkUI(url) {
+      currentDriveUrl = url || '';
+      const linkEl = document.getElementById('driveFolderLink');
+      if (currentDriveUrl) {
+        linkEl.href = currentDriveUrl;
+        linkEl.classList.remove('hidden');
+      } else {
+        linkEl.classList.add('hidden');
+      }
     }
 
     function handleImageUpload(event, category) {
@@ -529,6 +543,7 @@
 
     async function saveRecord() {
       const code = document.getElementById('fieldCode').value.trim() || 'CHUA_CO_MA';
+      const saveBtn = document.getElementById('saveBtn');
       const record = {
         id: currentRecordId || Date.now().toString(),
         code: code.toUpperCase(),
@@ -540,6 +555,7 @@
         rawNotes: document.getElementById('rawNotes').value.trim(),
         images: imagesState,
         docs: docsState,
+        driveUrl: currentDriveUrl,
         updatedAt: new Date().toLocaleString('vi-VN')
       };
 
@@ -553,29 +569,24 @@
 
         const syncUrl = localStorage.getItem('SYNC_SCRIPT_URL');
         if (syncUrl) {
+          saveBtn.disabled = true;
+          saveBtn.innerText = '⏳ Đang tải ảnh lên Drive & đồng bộ Sheet...';
           try {
             await fetch(syncUrl, {
               method: 'POST',
               mode: 'no-cors',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                id: record.id,
-                code: record.code,
-                address: record.address,
-                coords: record.coords,
-                date: record.date,
-                area: record.area,
-                summary: record.summary,
-                rawNotes: record.rawNotes,
-                updatedAt: record.updatedAt
-              })
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(record)
             });
-            alert(`Đã lưu hồ sơ ${record.code} và gửi đồng bộ lên Google Sheet!`);
-            return;
+            await syncFromSheet(true);
+            alert(`Đã lưu hồ sơ ${record.code}, tải ảnh lên Google Drive và đồng bộ Sheet!`);
           } catch (e) {
-            alert(`Đã lưu trên máy, nhưng đồng bộ Sheet gặp lỗi: ${e.message}`);
-            return;
+            alert(`Đã lưu trên máy, nhưng đồng bộ Drive/Sheet gặp lỗi: ${e.message}`);
+          } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerText = '💾 Lưu Hồ Sơ (Máy + Drive & Sheet)';
           }
+          return;
         }
         alert(`Đã lưu hồ sơ ${record.code}!`);
       };
@@ -610,10 +621,14 @@
             area: item.area || existing?.area || '',
             summary: item.summary || existing?.summary || '',
             rawNotes: item.rawNotes || existing?.rawNotes || '',
+            driveUrl: item.driveUrl || existing?.driveUrl || '',
             images: existing?.images || { phaply: [], tongquan: [], hientrang: [] },
             docs: existing?.docs || [],
             updatedAt: item.updatedAt || existing?.updatedAt || ''
           };
+          if (String(merged.id) === String(currentRecordId) && merged.driveUrl) {
+            updateDriveLinkUI(merged.driveUrl);
+          }
           store.put(merged);
         }
         tx.oncomplete = () => {
@@ -647,14 +662,18 @@
         container.innerHTML = filtered.map(r => {
           const imgCount = (r.images?.phaply?.length || 0) + (r.images?.tongquan?.length || 0) + (r.images?.hientrang?.length || 0);
           const docCount = r.docs?.length || 0;
+          const driveBadge = r.driveUrl
+            ? `<a href="${r.driveUrl}" target="_blank" onclick="event.stopPropagation()" class="text-[11px] bg-amber-100 hover:bg-amber-200 px-1.5 rounded text-amber-900 font-semibold">📁 Drive ↗</a>`
+            : '';
           return `
             <div class="p-2.5 border border-slate-200 rounded-lg hover:bg-slate-50 flex justify-between items-start gap-2">
               <div class="cursor-pointer flex-1" onclick="loadRecord('${r.id}')">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-bold navy-text text-xs">${r.code}</span>
                   <span class="text-[11px] text-slate-400">• ${r.date || 'N/A'}</span>
-                  <span class="text-[11px] bg-slate-200 px-1.5 rounded text-slate-700">${imgCount} ảnh</span>
+                  ${imgCount > 0 ? `<span class="text-[11px] bg-slate-200 px-1.5 rounded text-slate-700">${imgCount} ảnh</span>` : ''}
                   ${docCount > 0 ? `<span class="text-[11px] bg-sky-100 px-1.5 rounded text-sky-800">${docCount} file</span>` : ''}
+                  ${driveBadge}
                 </div>
                 <p class="text-xs text-slate-600 line-clamp-1 mt-0.5">${r.address || 'Chưa có địa chỉ'}</p>
               </div>
@@ -679,6 +698,7 @@
         document.getElementById('fieldArea').value = r.area || '';
         document.getElementById('fieldSummary').value = r.summary || '';
         document.getElementById('rawNotes').value = r.rawNotes || '';
+        updateDriveLinkUI(r.driveUrl || '');
         
         imagesState = r.images || { phaply: [], tongquan: [], hientrang: [] };
         docsState = r.docs || [];
@@ -706,6 +726,7 @@
 
     function resetForm() {
       currentRecordId = null;
+      updateDriveLinkUI('');
       document.getElementById('fieldCode').value = '';
       document.getElementById('fieldAddress').value = '';
       document.getElementById('fieldCoords').value = '';
@@ -725,13 +746,14 @@
     }
 
     function getFormattedSummary() {
+      const driveLine = currentDriveUrl ? `\n- Thư mục ảnh Google Drive: ${currentDriveUrl}` : '';
       return `MÃ HỒ SƠ: ${document.getElementById('fieldCode').value.trim().toUpperCase()}
 - Địa chỉ tài sản: ${document.getElementById('fieldAddress').value.trim()}
 - Tọa độ Google Maps: ${document.getElementById('fieldCoords').value.trim()}
 - Ngày khảo sát: ${document.getElementById('fieldDate').value.trim()}
 - Diện tích (Dài x Rộng): ${document.getElementById('fieldArea').value.trim()}
 - Tóm tắt pháp lý & hiện trạng: ${document.getElementById('fieldSummary').value.trim()}
-- Thống kê tài liệu: HSPL (${imagesState.phaply.length} ảnh, ${docsState.length} file) | Tổng quan (${imagesState.tongquan.length} ảnh) | Hiện trạng (${imagesState.hientrang.length} ảnh)`;
+- Thống kê tài liệu: HSPL (${imagesState.phaply.length} ảnh, ${docsState.length} file) | Tổng quan (${imagesState.tongquan.length} ảnh) | Hiện trạng (${imagesState.hientrang.length} ảnh)${driveLine}`;
     }
 
     function copyFormattedText() {
