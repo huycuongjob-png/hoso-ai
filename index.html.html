@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trợ Lý Tổng Hợp Hồ Sơ Tài Sản - AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; }
+    .navy-bg { background-color: #0f294a; }
+    .navy-text { color: #0f294a; }
+    .navy-border { border-color: #0f294a; }
+    .img-thumb { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+  </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+  <!-- Header -->
+  <header class="navy-bg text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <svg class="w-6 h-6 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        <h1 class="font-bold text-lg tracking-wide">TỔNG HỢP HỒ SƠ AI</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="resetForm()" class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded font-medium transition">+ Hồ sơ mới</button>
+        <button onclick="toggleApiModal()" id="apiStatusBtn" class="text-xs bg-amber-500 hover:bg-amber-600 text-slate-900 px-3 py-1.5 rounded font-bold transition">⚙️ API Key</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-6xl mx-auto px-4 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Cột trái: Nhập liệu & Hình ảnh (7 cột) -->
+    <div class="lg:col-span-7 space-y-5">
+      
+      <!-- Khu vực Dán thông tin thô & Gọi Gemini -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center mb-2">
+          <label class="font-bold text-sm navy-text uppercase tracking-wider">1. Ghi chú / Tin nhắn thô (Zalo, mô tả...)</label>
+          <span class="text-xs text-slate-400">AI sẽ tự đọc cả ảnh pháp lý & ghi chú</span>
+        </div>
+        <textarea id="rawNotes" rows="4" class="w-full p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-700 focus:outline-none" placeholder="Dán tin nhắn Zalo, thông số kích thước, địa chỉ hoặc ghi chú khảo sát vào đây..."></textarea>
+        
+        <div class="mt-3 flex flex-wrap gap-2 justify-between items-center">
+          <button onclick="getCurrentLocation()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-3 rounded-lg border border-slate-300 flex items-center gap-1 transition">
+            📍 Lấy tọa độ GPS hiện tại
+          </button>
+          <button onclick="analyzeWithGemini()" id="analyzeBtn" class="navy-bg hover:bg-slate-800 text-white font-semibold text-sm py-2.5 px-5 rounded-lg shadow flex items-center gap-2 transition">
+            <span>✨ Gemini Bóc Tách Thông Tin</span>
+          </button>
+        </div>
+        <div id="loadingIndicator" class="hidden mt-3 text-xs text-sky-700 font-medium flex items-center gap-2">
+          <svg class="animate-spin h-4 w-4 text-sky-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+          Đang phân tích hình ảnh pháp lý và dữ liệu với Gemini...
+        </div>
+      </div>
+
+      <!-- Khu vực Upload 3 loại hình ảnh -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <h2 class="font-bold text-sm navy-text uppercase tracking-wider border-b pb-2">2. Phân loại hình ảnh hồ sơ</h2>
+
+        <!-- Nhóm 1: Hồ sơ pháp lý -->
+        <div class="p-3.5 bg-slate-50 rounded-lg border border-dashed border-slate-300">
+          <div class="flex justify-between items-center mb-2">
+            <div>
+              <span class="font-bold text-sm text-slate-800">📑 Hồ sơ pháp lý</span>
+              <p class="text-xs text-slate-500">Sổ hồng, trích lục, bản vẽ, quy hoạch (AI ưu tiên đọc nhóm này)</p>
+            </div>
+            <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm">
+              + Thêm ảnh
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'phaply')" />
+            </label>
+          </div>
+          <div id="preview-phaply" class="flex flex-wrap gap-2 mt-2"></div>
+        </div>
+
+        <!-- Nhóm 2: Tổng quan -->
+        <div class="p-3.5 bg-slate-50 rounded-lg border border-dashed border-slate-300">
+          <div class="flex justify-between items-center mb-2">
+            <div>
+              <span class="font-bold text-sm text-slate-800">🌐 Tổng quan</span>
+              <p class="text-xs text-slate-500">Vị trí, đường giao thông, mặt tiền, khu vực lân cận</p>
+            </div>
+            <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm">
+              + Thêm ảnh
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'tongquan')" />
+            </label>
+          </div>
+          <div id="preview-tongquan" class="flex flex-wrap gap-2 mt-2"></div>
+        </div>
+
+        <!-- Nhóm 3: Hiện trạng -->
+        <div class="p-3.5 bg-slate-50 rounded-lg border border-dashed border-slate-300">
+          <div class="flex justify-between items-center mb-2">
+            <div>
+              <span class="font-bold text-sm text-slate-800">🏗️ Hiện trạng</span>
+              <p class="text-xs text-slate-500">Chi tiết bên trong, kết cấu công trình, hiện trạng đất</p>
+            </div>
+            <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm">
+              + Thêm ảnh
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'hientrang')" />
+            </label>
+          </div>
+          <div id="preview-hientrang" class="flex flex-wrap gap-2 mt-2"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Cột phải: Kết quả chuẩn hóa & Lưu trữ (5 cột) -->
+    <div class="lg:col-span-5 space-y-5">
+      
+      <!-- Form thông tin chuẩn -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center border-b pb-2 mb-4">
+          <h2 class="font-bold text-sm navy-text uppercase tracking-wider">3. Thông tin tổng hợp chuẩn</h2>
+          <span id="recordStatus" class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">Bản nháp</span>
+        </div>
+
+        <div class="space-y-3 text-sm">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mã hồ sơ</label>
+            <input type="text" id="fieldCode" class="w-full p-2 border border-slate-300 rounded font-bold navy-text uppercase" placeholder="VD: S2606017" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Địa chỉ tài sản</label>
+            <textarea id="fieldAddress" rows="2" class="w-full p-2 border border-slate-300 rounded" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP..."></textarea>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="font-semibold text-slate-700">Tọa độ / Link Google Maps</label>
+              <a id="mapPreviewLink" href="#" target="_blank" class="text-xs text-sky-700 hover:underline hidden">Mở bản đồ ↗</a>
+            </div>
+            <input type="text" id="fieldCoords" oninput="updateMapLink()" class="w-full p-2 border border-slate-300 rounded text-xs font-mono" placeholder="VD: 10.8921, 106.7654 hoặc link maps" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Ngày khảo sát</label>
+              <input type="text" id="fieldDate" class="w-full p-2 border border-slate-300 rounded" placeholder="DD/MM/YYYY" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Diện tích (Dài x Rộng)</label>
+              <input type="text" id="fieldArea" class="w-full p-2 border border-slate-300 rounded" placeholder="VD: 100m² (5m x 20m)" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ghi chú bổ sung (Tóm tắt AI)</label>
+            <textarea id="fieldSummary" rows="3" class="w-full p-2 border border-slate-300 rounded text-xs bg-slate-50" placeholder="Đặc điểm quy hoạch, hiện trạng, pháp lý tóm tắt..."></textarea>
+          </div>
+        </div>
+
+        <!-- Nút hành động -->
+        <div class="mt-5 pt-4 border-t space-y-2">
+          <button onclick="saveRecord()" class="w-full navy-bg hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-lg shadow transition">
+            💾 Lưu Hồ Sơ Vào Máy
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="copyFormattedText()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition">
+              📋 Copy dán Word/Zalo
+            </button>
+            <button onclick="exportZip()" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition">
+              📦 Xuất file ZIP (Ảnh+Text)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Danh sách hồ sơ đã lưu -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center border-b pb-2 mb-3">
+          <h2 class="font-bold text-sm navy-text uppercase tracking-wider">Hồ sơ đã lưu (<span id="savedCount">0</span>)</h2>
+          <input type="text" id="searchInput" oninput="renderSavedList()" placeholder="Tìm mã / địa chỉ..." class="text-xs border border-slate-300 rounded px-2 py-1 w-36" />
+        </div>
+        <div id="savedList" class="space-y-2 max-h-80 overflow-y-auto pr-1 text-sm">
+          <p class="text-xs text-slate-400 text-center py-4">Chưa có hồ sơ nào được lưu.</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Modal Cài đặt API Key -->
+  <div id="apiModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+      <h3 class="font-bold text-lg navy-text mb-2">Cài đặt Gemini API Key</h3>
+      <p class="text-xs text-slate-600 mb-4">Key được lưu cục bộ trên trình duyệt của bạn, không gửi đi bất kỳ máy chủ trung gian nào.</p>
+      <input type="password" id="apiKeyInput" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm mb-4 font-mono" placeholder="AIzaSy..." />
+      <div class="flex justify-end gap-2">
+        <button onclick="toggleApiModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Đóng</button>
+        <button onclick="saveApiKey()" class="px-4 py-2 text-xs font-bold navy-bg text-white rounded-lg">Lưu Key</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- STATE & INDEXEDDB SETUP ---
+    let currentRecordId = null;
+    let imagesState = { phaply: [], tongquan: [], hientrang: [] };
+    let db;
+
+    const DB_NAME = 'RealEstateAppraisalDB';
+    const STORE_NAME = 'records';
+
+    function initDB() {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = (e) => {
+        db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = (e) => {
+        db = e.target.result;
+        renderSavedList();
+      };
+    }
+
+    window.onload = () => {
+      initDB();
+      checkApiKeyStatus();
+      // Đặt ngày mặc định là hôm nay
+      const today = new Date();
+      document.getElementById('fieldDate').value = today.toLocaleDateString('vi-VN');
+    };
+
+    // --- API KEY MANAGEMENT ---
+    function checkApiKeyStatus() {
+      const key = localStorage.getItem('GEMINI_API_KEY');
+      const btn = document.getElementById('apiStatusBtn');
+      if (key) {
+        btn.innerText = '✅ Đã gắn API Key';
+        btn.className = 'text-xs bg-emerald-500 text-white px-3 py-1.5 rounded font-semibold transition';
+        document.getElementById('apiKeyInput').value = key;
+      }
+    }
+
+    function toggleApiModal() {
+      const modal = document.getElementById('apiModal');
+      modal.classList.toggle('hidden');
+      modal.classList.toggle('flex');
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById('apiKeyInput').value.trim();
+      if (!key) return alert('Vui lòng nhập API Key!');
+      localStorage.setItem('GEMINI_API_KEY', key);
+      checkApiKeyStatus();
+      toggleApiModal();
+    }
+
+    // --- IMAGE HANDLING (Nén nhẹ để tối ưu dung lượng & tốc độ gửi AI) ---
+    function handleImageUpload(event, category) {
+      const files = Array.from(event.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const MAX_WIDTH = 1400;
+            let width = img.width;
+            let height = img.height;
+            if (width > MAX_WIDTH) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            
+            imagesState[category].push({
+              name: file.name,
+              dataUrl: compressedDataUrl
+            });
+            renderImagePreviews(category);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function renderImagePreviews(category) {
+      const container = document.getElementById(`preview-${category}`);
+      container.innerHTML = '';
+      imagesState[category].forEach((imgObj, idx) => {
+        const div = document.createElement('div');
+        div.className = 'relative group';
+        div.innerHTML = `
+          <img src="${imgObj.dataUrl}" class="img-thumb" title="${imgObj.name}" />
+          <button onclick="removeImage('${category}', ${idx})" class="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center shadow">×</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removeImage(category, idx) {
+      imagesState[category].splice(idx, 1);
+      renderImagePreviews(category);
+    }
+
+    // --- GPS & MAPS ---
+    function getCurrentLocation() {
+      if (!navigator.geolocation) return alert('Trình duyệt không hỗ trợ GPS.');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lng = pos.coords.longitude.toFixed(6);
+          const mapUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+          document.getElementById('fieldCoords').value = `${lat}, ${lng} (${mapUrl})`;
+          updateMapLink();
+        },
+        (err) => alert('Không lấy được vị trí: ' + err.message),
+        { enableHighAccuracy: true }
+      );
+    }
+
+    function updateMapLink() {
+      const val = document.getElementById('fieldCoords').value.trim();
+      const linkEl = document.getElementById('mapPreviewLink');
+      if (!val) {
+        linkEl.classList.add('hidden');
+        return;
+      }
+      const urlMatch = val.match(/https?:\/\/[^\s)]+/);
+      if (urlMatch) {
+        linkEl.href = urlMatch[0];
+      } else {
+        linkEl.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(val)}`;
+      }
+      linkEl.classList.remove('hidden');
+    }
+
+    // --- GEMINI AI INTEGRATION ---
+    async function analyzeWithGemini() {
+      const apiKey = localStorage.getItem('GEMINI_API_KEY');
+      if (!apiKey) {
+        alert('Bạn chưa nhập Gemini API Key! Vui lòng bấm nút API Key ở góc trên bên phải.');
+        toggleApiModal();
+        return;
+      }
+
+      const rawNotes = document.getElementById('rawNotes').value.trim();
+      const totalImgs = imagesState.phaply.length + imagesState.tongquan.length + imagesState.hientrang.length;
+      if (!rawNotes && totalImgs === 0) {
+        return alert('Vui lòng nhập ghi chú hoặc tải lên ít nhất 1 hình ảnh để AI phân tích.');
+      }
+
+      const btn = document.getElementById('analyzeBtn');
+      const loader = document.getElementById('loadingIndicator');
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+      loader.classList.remove('hidden');
+
+      try {
+        const parts = [];
+        const prompt = `Bạn là chuyên viên thẩm định giá bất động sản. Hãy trích xuất và tổng hợp thông tin từ ghi chú văn bản và các hình ảnh đính kèm (đặc biệt đọc kỹ thông tin trên Giấy chứng nhận quyền sử dụng đất/Sổ hồng, bản vẽ, và watermark GPS/ngày giờ trên ảnh hiện trường nếu có).
+        
+        Ghi chú thô của người dùng:
+        "${rawNotes}"
+
+        Hãy trả về kết quả CHÍNH XÁC dưới định dạng JSON (không bọc markdown \`\`\`json) với các khóa sau:
+        {
+          "ma_ho_so": "Mã hồ sơ nếu có trong ghi chú, nếu không để trống",
+          "dia_chi": "Địa chỉ đầy đủ, chính xác nhất của tài sản theo sổ hoặc ghi chú",
+          "toa_do": "Tọa độ GPS (vĩ độ, kinh độ) hoặc link Google Maps nếu tìm thấy trong ghi chú hoặc watermark ảnh, kèm link https://www.google.com/maps?q=lat,lng nếu có tọa độ số",
+          "ngay_khao_sat": "Ngày khảo sát (DD/MM/YYYY) lấy từ ghi chú hoặc watermark ảnh, nếu không có để trống",
+          "dien_tich": "Tổng diện tích kèm kích thước dài x rộng (VD: 100m² - Ngang 5m x Dài 20m)",
+          "tom_tat": "Tóm tắt ngắn gọn tình trạng pháp lý (số thửa, tờ bản đồ, mục đích sử dụng đất, thời hạn) và hiện trạng tài sản"
+        }`;
+
+        parts.push({ text: prompt });
+
+        // Gửi toàn bộ ảnh pháp lý (tối đa 6 ảnh) + tối đa 2 ảnh tổng quan/hiện trạng (để đọc watermark GPS/ngày nếu có)
+        const imgsToSend = [
+          ...imagesState.phaply.slice(0, 6),
+          ...imagesState.tongquan.slice(0, 2),
+          ...imagesState.hientrang.slice(0, 2)
+        ];
+
+        imgsToSend.forEach(img => {
+          const base64Data = img.dataUrl.split(',')[1];
+          parts.push({
+            inline_data: {
+              mime_type: 'image/jpeg',
+              data: base64Data
+            }
+          });
+        });
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { response_mime_type: "application/json" }
+          })
+        });
+
+        const data = await response.json();
+        if (data.error) throw new Error(data.error.message);
+
+        const resultText = data.candidates[0].content.parts[0].text;
+        const parsed = JSON.parse(resultText);
+
+        if (parsed.ma_ho_so) document.getElementById('fieldCode').value = parsed.ma_ho_so;
+        if (parsed.dia_chi) document.getElementById('fieldAddress').value = parsed.dia_chi;
+        if (parsed.toa_do) {
+          document.getElementById('fieldCoords').value = parsed.toa_do;
+          updateMapLink();
+        }
+        if (parsed.ngay_khao_sat) document.getElementById('fieldDate').value = parsed.ngay_khao_sat;
+        if (parsed.dien_tich) document.getElementById('fieldArea').value = parsed.dien_tich;
+        if (parsed.tom_tat) document.getElementById('fieldSummary').value = parsed.tom_tat;
+
+      } catch (error) {
+        alert('Lỗi khi gọi Gemini AI: ' + error.message);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+        loader.classList.add('hidden');
+      }
+    }
+
+    // --- STORAGE & EXPORT ---
+    function saveRecord() {
+      const code = document.getElementById('fieldCode').value.trim() || 'CHUA_CO_MA';
+      const record = {
+        id: currentRecordId || Date.now().toString(),
+        code: code.toUpperCase(),
+        address: document.getElementById('fieldAddress').value.trim(),
+        coords: document.getElementById('fieldCoords').value.trim(),
+        date: document.getElementById('fieldDate').value.trim(),
+        area: document.getElementById('fieldArea').value.trim(),
+        summary: document.getElementById('fieldSummary').value.trim(),
+        rawNotes: document.getElementById('rawNotes').value.trim(),
+        images: imagesState,
+        updatedAt: new Date().toLocaleString('vi-VN')
+      };
+
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(record);
+      tx.oncomplete = () => {
+        currentRecordId = record.id;
+        document.getElementById('recordStatus').innerText = 'Đã lưu';
+        document.getElementById('recordStatus').className = 'text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold';
+        renderSavedList();
+        alert(`Đã lưu hồ sơ ${record.code}!`);
+      };
+    }
+
+    function renderSavedList() {
+      if (!db) return;
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => {
+        const list = req.result.reverse();
+        const filtered = list.filter(r => 
+          r.code.toLowerCase().includes(keyword) || 
+          r.address.toLowerCase().includes(keyword)
+        );
+        document.getElementById('savedCount').innerText = list.length;
+        const container = document.getElementById('savedList');
+        
+        if (filtered.length === 0) {
+          container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Không tìm thấy hồ sơ nào.</p>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(r => {
+          const imgCount = (r.images?.phaply?.length || 0) + (r.images?.tongquan?.length || 0) + (r.images?.hientrang?.length || 0);
+          return `
+            <div class="p-2.5 border border-slate-200 rounded-lg hover:bg-slate-50 flex justify-between items-start gap-2">
+              <div class="cursor-pointer flex-1" onclick="loadRecord('${r.id}')">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold navy-text text-xs">${r.code}</span>
+                  <span class="text-[11px] text-slate-400">• ${r.date || 'N/A'}</span>
+                  <span class="text-[11px] bg-slate-200 px-1.5 rounded text-slate-700">${imgCount} ảnh</span>
+                </div>
+                <p class="text-xs text-slate-600 line-clamp-1 mt-0.5">${r.address || 'Chưa có địa chỉ'}</p>
+              </div>
+              <button onclick="deleteRecord('${r.id}')" class="text-slate-400 hover:text-red-600 text-xs px-1" title="Xóa">🗑️</button>
+            </div>
+          `;
+        }).join('');
+      };
+    }
+
+    function loadRecord(id) {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(id);
+      req.onsuccess = () => {
+        const r = req.result;
+        if (!r) return;
+        currentRecordId = r.id;
+        document.getElementById('fieldCode').value = r.code || '';
+        document.getElementById('fieldAddress').value = r.address || '';
+        document.getElementById('fieldCoords').value = r.coords || '';
+        document.getElementById('fieldDate').value = r.date || '';
+        document.getElementById('fieldArea').value = r.area || '';
+        document.getElementById('fieldSummary').value = r.summary || '';
+        document.getElementById('rawNotes').value = r.rawNotes || '';
+        
+        imagesState = r.images || { phaply: [], tongquan: [], hientrang: [] };
+        renderImagePreviews('phaply');
+        renderImagePreviews('tongquan');
+        renderImagePreviews('hientrang');
+        updateMapLink();
+
+        document.getElementById('recordStatus').innerText = 'Đang xem';
+        document.getElementById('recordStatus').className = 'text-xs px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-semibold';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+    }
+
+    function deleteRecord(id) {
+      if (!confirm('Bạn có chắc muốn xóa hồ sơ này?')) return;
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => {
+        if (currentRecordId === id) resetForm();
+        renderSavedList();
+      };
+    }
+
+    function resetForm() {
+      currentRecordId = null;
+      document.getElementById('fieldCode').value = '';
+      document.getElementById('fieldAddress').value = '';
+      document.getElementById('fieldCoords').value = '';
+      document.getElementById('fieldDate').value = new Date().toLocaleDateString('vi-VN');
+      document.getElementById('fieldArea').value = '';
+      document.getElementById('fieldSummary').value = '';
+      document.getElementById('rawNotes').value = '';
+      imagesState = { phaply: [], tongquan: [], hientrang: [] };
+      renderImagePreviews('phaply');
+      renderImagePreviews('tongquan');
+      renderImagePreviews('hientrang');
+      updateMapLink();
+      document.getElementById('recordStatus').innerText = 'Bản nháp';
+      document.getElementById('recordStatus').className = 'text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600';
+    }
+
+    function getFormattedSummary() {
+      return `MÃ HỒ SƠ: ${document.getElementById('fieldCode').value.trim().toUpperCase()}
+- Địa chỉ tài sản: ${document.getElementById('fieldAddress').value.trim()}
+- Tọa độ Google Maps: ${document.getElementById('fieldCoords').value.trim()}
+- Ngày khảo sát: ${document.getElementById('fieldDate').value.trim()}
+- Diện tích (Dài x Rộng): ${document.getElementById('fieldArea').value.trim()}
+- Tóm tắt pháp lý & hiện trạng: ${document.getElementById('fieldSummary').value.trim()}
+- Thống kê hình ảnh: Pháp lý (${imagesState.phaply.length} ảnh) | Tổng quan (${imagesState.tongquan.length} ảnh) | Hiện trạng (${imagesState.hientrang.length} ảnh)`;
+    }
+
+    function copyFormattedText() {
+      navigator.clipboard.writeText(getFormattedSummary()).then(() => {
+        alert('Đã copy thông tin chuẩn! Bạn có thể dán ngay vào Word, Excel hoặc Zalo.');
+      });
+    }
+
+    async function exportZip() {
+      const code = (document.getElementById('fieldCode').value.trim() || 'HoSo_TaiSan').toUpperCase();
+      const zip = new JSZip();
+      const rootFolder = zip.folder(code);
+
+      // Thêm file text tổng hợp
+      rootFolder.file(`${code}_ThongTin.txt`, getFormattedSummary());
+
+      // Hàm thêm ảnh vào từng thư mục con
+      const addImagesToFolder = (folderName, imgArray, prefix) => {
+        if (imgArray.length === 0) return;
+        const folder = rootFolder.folder(folderName);
+        imgArray.forEach((img, index) => {
+          const base64Data = img.dataUrl.split(',')[1];
+          folder.file(`${code}_${prefix}_${index + 1}.jpg`, base64Data, { base64: true });
+        });
+      };
+
+      addImagesToFolder('1_Ho_so_phap_ly', imagesState.phaply, 'PhapLy');
+      addImagesToFolder('2_Tong_quan', imagesState.tongquan, 'TongQuan');
+      addImagesToFolder('3_Hien_trang', imagesState.hientrang, 'HienTrang');
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      saveAs(content, `${code}.zip`);
+    }
+  </script>
+</body>
+</html>
