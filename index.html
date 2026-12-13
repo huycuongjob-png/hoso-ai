@@ -34,14 +34,14 @@
   <!-- Main Container -->
   <main class="max-w-6xl mx-auto px-4 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
     
-    <!-- Cột trái: Nhập liệu & Hình ảnh (7 cột) -->
+    <!-- Cột trái: Nhập liệu & Hình ảnh / File (7 cột) -->
     <div class="lg:col-span-7 space-y-5">
       
       <!-- Khu vực Dán thông tin thô & Gọi Gemini -->
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
         <div class="flex justify-between items-center mb-2">
           <label class="font-bold text-sm navy-text uppercase tracking-wider">1. Ghi chú / Tin nhắn thô (Zalo, mô tả...)</label>
-          <span class="text-xs text-slate-400">AI sẽ tự đọc cả ảnh pháp lý & ghi chú</span>
+          <span class="text-xs text-slate-400">AI đọc được cả ảnh & file PDF đính kèm</span>
         </div>
         <textarea id="rawNotes" rows="4" class="w-full p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-700 focus:outline-none" placeholder="Dán tin nhắn Zalo, thông số kích thước, địa chỉ hoặc ghi chú khảo sát vào đây..."></textarea>
         
@@ -55,27 +55,38 @@
         </div>
         <div id="loadingIndicator" class="hidden mt-3 text-xs text-sky-700 font-medium flex items-center gap-2">
           <svg class="animate-spin h-4 w-4 text-sky-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-          Đang phân tích hình ảnh pháp lý và dữ liệu với Gemini...
+          Đang phân tích hình ảnh, file PDF và dữ liệu với Gemini...
         </div>
       </div>
 
-      <!-- Khu vực Upload 3 loại hình ảnh -->
+      <!-- Khu vực Upload 3 nhóm tài liệu -->
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-        <h2 class="font-bold text-sm navy-text uppercase tracking-wider border-b pb-2">2. Phân loại hình ảnh hồ sơ</h2>
+        <h2 class="font-bold text-sm navy-text uppercase tracking-wider border-b pb-2">2. Phân loại hình ảnh & tài liệu hồ sơ</h2>
 
-        <!-- Nhóm 1: Hồ sơ pháp lý -->
+        <!-- Nhóm 1: HSPL (Hồ sơ pháp lý) -->
         <div class="p-3.5 bg-slate-50 rounded-lg border border-dashed border-slate-300">
-          <div class="flex justify-between items-center mb-2">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
             <div>
-              <span class="font-bold text-sm text-slate-800">📑 Hồ sơ pháp lý</span>
-              <p class="text-xs text-slate-500">Sổ hồng, trích lục, bản vẽ, quy hoạch (AI ưu tiên đọc nhóm này)</p>
+              <span class="font-bold text-sm text-slate-800">📑 HSPL (Hồ sơ pháp lý)</span>
+              <p class="text-xs text-slate-500">Sổ hồng, trích lục, bản vẽ, file PDF/Word/Excel pháp lý</p>
             </div>
-            <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm">
-              + Thêm ảnh
-              <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'phaply')" />
-            </label>
+            <div class="flex items-center gap-2">
+              <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm transition">
+                + Thêm ảnh
+                <input type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event, 'phaply')" />
+              </label>
+              <label class="cursor-pointer bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm transition">
+                📎 Thêm file
+                <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.dwg,.txt,.zip,.rar" multiple class="hidden" onchange="handleDocUpload(event)" />
+              </label>
+            </div>
           </div>
+          
+          <!-- Preview Ảnh Pháp Lý -->
           <div id="preview-phaply" class="flex flex-wrap gap-2 mt-2"></div>
+          
+          <!-- Danh sách File Đính Kèm (PDF, Word, Excel...) -->
+          <div id="preview-docs" class="space-y-1.5 mt-2"></div>
         </div>
 
         <!-- Nhóm 2: Tổng quan -->
@@ -123,7 +134,7 @@
 
         <div class="space-y-3 text-sm">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Mã hồ sơ</label>
+            <label class="block font-semibold text-slate-700 mb-1">Mã hồ sơ (Tên thư mục xuất)</label>
             <input type="text" id="fieldCode" class="w-full p-2 border border-slate-300 rounded font-bold navy-text uppercase" placeholder="VD: S2606017" />
           </div>
 
@@ -166,8 +177,8 @@
             <button onclick="copyFormattedText()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition">
               📋 Copy dán Word/Zalo
             </button>
-            <button onclick="exportZip()" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition">
-              📦 Xuất file ZIP (Ảnh+Text)
+            <button onclick="exportZip()" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition" title="Xuất thư mục Mã HS gồm: HSPL, Tổng quan, Hiện trạng">
+              📦 Xuất file hồ sơ (.ZIP)
             </button>
           </div>
         </div>
@@ -204,6 +215,7 @@
     // --- STATE & INDEXEDDB SETUP ---
     let currentRecordId = null;
     let imagesState = { phaply: [], tongquan: [], hientrang: [] };
+    let docsState = []; // Lưu trữ các file đính kèm thêm (PDF, Word, Excel...)
     let db;
 
     const DB_NAME = 'RealEstateAppraisalDB';
@@ -226,7 +238,6 @@
     window.onload = () => {
       initDB();
       checkApiKeyStatus();
-      // Đặt ngày mặc định là hôm nay
       const today = new Date();
       document.getElementById('fieldDate').value = today.toLocaleDateString('vi-VN');
     };
@@ -256,7 +267,7 @@
       toggleApiModal();
     }
 
-    // --- IMAGE HANDLING (Nén nhẹ để tối ưu dung lượng & tốc độ gửi AI) ---
+    // --- IMAGE HANDLING ---
     function handleImageUpload(event, category) {
       const files = Array.from(event.target.files);
       files.forEach(file => {
@@ -310,6 +321,48 @@
       renderImagePreviews(category);
     }
 
+    // --- DOCUMENT / FILE HANDLING (+ Thêm file) ---
+    function handleDocUpload(event) {
+      const files = Array.from(event.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          docsState.push({
+            name: file.name,
+            type: file.type || 'application/octet-stream',
+            size: (file.size / 1024).toFixed(1) + ' KB',
+            dataUrl: e.target.result
+          });
+          renderDocPreviews();
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function renderDocPreviews() {
+      const container = document.getElementById('preview-docs');
+      container.innerHTML = '';
+      docsState.forEach((doc, idx) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between bg-white border border-slate-200 px-3 py-1.5 rounded text-xs shadow-sm';
+        div.innerHTML = `
+          <div class="flex items-center gap-2 truncate pr-2">
+            <span class="text-sky-700 font-bold">📄</span>
+            <span class="font-medium text-slate-700 truncate" title="${doc.name}">${doc.name}</span>
+            <span class="text-slate-400 text-[11px] shrink-0">(${doc.size})</span>
+          </div>
+          <button onclick="removeDoc(${idx})" class="text-red-500 hover:text-red-700 font-bold px-1.5" title="Xóa file">×</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removeDoc(idx) {
+      docsState.splice(idx, 1);
+      renderDocPreviews();
+    }
+
     // --- GPS & MAPS ---
     function getCurrentLocation() {
       if (!navigator.geolocation) return alert('Trình duyệt không hỗ trợ GPS.');
@@ -353,8 +406,10 @@
 
       const rawNotes = document.getElementById('rawNotes').value.trim();
       const totalImgs = imagesState.phaply.length + imagesState.tongquan.length + imagesState.hientrang.length;
-      if (!rawNotes && totalImgs === 0) {
-        return alert('Vui lòng nhập ghi chú hoặc tải lên ít nhất 1 hình ảnh để AI phân tích.');
+      const pdfDocs = docsState.filter(d => d.name.toLowerCase().endsWith('.pdf') || d.type === 'application/pdf');
+
+      if (!rawNotes && totalImgs === 0 && pdfDocs.length === 0) {
+        return alert('Vui lòng nhập ghi chú, tải hình ảnh hoặc file PDF để AI phân tích.');
       }
 
       const btn = document.getElementById('analyzeBtn');
@@ -365,14 +420,14 @@
 
       try {
         const parts = [];
-        const prompt = `Bạn là chuyên viên thẩm định giá bất động sản. Hãy trích xuất và tổng hợp thông tin từ ghi chú văn bản và các hình ảnh đính kèm (đặc biệt đọc kỹ thông tin trên Giấy chứng nhận quyền sử dụng đất/Sổ hồng, bản vẽ, và watermark GPS/ngày giờ trên ảnh hiện trường nếu có).
+        const prompt = `Bạn là chuyên viên thẩm định giá bất động sản. Hãy trích xuất và tổng hợp thông tin từ ghi chú văn bản, file PDF và các hình ảnh đính kèm (đặc biệt đọc kỹ thông tin trên Giấy chứng nhận quyền sử dụng đất/Sổ hồng, bản vẽ, và watermark GPS/ngày giờ trên ảnh hiện trường nếu có).
         
         Ghi chú thô của người dùng:
         "${rawNotes}"
 
         Hãy trả về kết quả CHÍNH XÁC dưới định dạng JSON (không bọc markdown \`\`\`json) với các khóa sau:
         {
-          "ma_ho_so": "Mã hồ sơ nếu có trong ghi chú, nếu không để trống",
+          "ma_ho_so": "Mã hồ sơ nếu có trong ghi chú (VD: S26...), nếu không để trống",
           "dia_chi": "Địa chỉ đầy đủ, chính xác nhất của tài sản theo sổ hoặc ghi chú",
           "toa_do": "Tọa độ GPS (vĩ độ, kinh độ) hoặc link Google Maps nếu tìm thấy trong ghi chú hoặc watermark ảnh, kèm link https://www.google.com/maps?q=lat,lng nếu có tọa độ số",
           "ngay_khao_sat": "Ngày khảo sát (DD/MM/YYYY) lấy từ ghi chú hoặc watermark ảnh, nếu không có để trống",
@@ -382,7 +437,7 @@
 
         parts.push({ text: prompt });
 
-        // Gửi toàn bộ ảnh pháp lý (tối đa 6 ảnh) + tối đa 2 ảnh tổng quan/hiện trạng (để đọc watermark GPS/ngày nếu có)
+        // Gửi ảnh cho Gemini
         const imgsToSend = [
           ...imagesState.phaply.slice(0, 6),
           ...imagesState.tongquan.slice(0, 2),
@@ -394,6 +449,17 @@
           parts.push({
             inline_data: {
               mime_type: 'image/jpeg',
+              data: base64Data
+            }
+          });
+        });
+
+        // Gửi thêm file PDF pháp lý (nếu có) để Gemini đọc trực tiếp
+        pdfDocs.slice(0, 3).forEach(pdf => {
+          const base64Data = pdf.dataUrl.split(',')[1];
+          parts.push({
+            inline_data: {
+              mime_type: 'application/pdf',
               data: base64Data
             }
           });
@@ -446,6 +512,7 @@
         summary: document.getElementById('fieldSummary').value.trim(),
         rawNotes: document.getElementById('rawNotes').value.trim(),
         images: imagesState,
+        docs: docsState,
         updatedAt: new Date().toLocaleString('vi-VN')
       };
 
@@ -481,13 +548,15 @@
 
         container.innerHTML = filtered.map(r => {
           const imgCount = (r.images?.phaply?.length || 0) + (r.images?.tongquan?.length || 0) + (r.images?.hientrang?.length || 0);
+          const docCount = r.docs?.length || 0;
           return `
             <div class="p-2.5 border border-slate-200 rounded-lg hover:bg-slate-50 flex justify-between items-start gap-2">
               <div class="cursor-pointer flex-1" onclick="loadRecord('${r.id}')">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-bold navy-text text-xs">${r.code}</span>
                   <span class="text-[11px] text-slate-400">• ${r.date || 'N/A'}</span>
                   <span class="text-[11px] bg-slate-200 px-1.5 rounded text-slate-700">${imgCount} ảnh</span>
+                  ${docCount > 0 ? `<span class="text-[11px] bg-sky-100 px-1.5 rounded text-sky-800">${docCount} file</span>` : ''}
                 </div>
                 <p class="text-xs text-slate-600 line-clamp-1 mt-0.5">${r.address || 'Chưa có địa chỉ'}</p>
               </div>
@@ -514,9 +583,11 @@
         document.getElementById('rawNotes').value = r.rawNotes || '';
         
         imagesState = r.images || { phaply: [], tongquan: [], hientrang: [] };
+        docsState = r.docs || [];
         renderImagePreviews('phaply');
         renderImagePreviews('tongquan');
         renderImagePreviews('hientrang');
+        renderDocPreviews();
         updateMapLink();
 
         document.getElementById('recordStatus').innerText = 'Đang xem';
@@ -545,9 +616,11 @@
       document.getElementById('fieldSummary').value = '';
       document.getElementById('rawNotes').value = '';
       imagesState = { phaply: [], tongquan: [], hientrang: [] };
+      docsState = [];
       renderImagePreviews('phaply');
       renderImagePreviews('tongquan');
       renderImagePreviews('hientrang');
+      renderDocPreviews();
       updateMapLink();
       document.getElementById('recordStatus').innerText = 'Bản nháp';
       document.getElementById('recordStatus').className = 'text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600';
@@ -560,7 +633,7 @@
 - Ngày khảo sát: ${document.getElementById('fieldDate').value.trim()}
 - Diện tích (Dài x Rộng): ${document.getElementById('fieldArea').value.trim()}
 - Tóm tắt pháp lý & hiện trạng: ${document.getElementById('fieldSummary').value.trim()}
-- Thống kê hình ảnh: Pháp lý (${imagesState.phaply.length} ảnh) | Tổng quan (${imagesState.tongquan.length} ảnh) | Hiện trạng (${imagesState.hientrang.length} ảnh)`;
+- Thống kê tài liệu: HSPL (${imagesState.phaply.length} ảnh, ${docsState.length} file) | Tổng quan (${imagesState.tongquan.length} ảnh) | Hiện trạng (${imagesState.hientrang.length} ảnh)`;
     }
 
     function copyFormattedText() {
@@ -569,27 +642,52 @@
       });
     }
 
+    // --- XUẤT FILE ZIP THEO CẤU TRÚC MÃ HỒ SƠ -> (HSPL, Tổng quan, Hiện trạng) ---
     async function exportZip() {
-      const code = (document.getElementById('fieldCode').value.trim() || 'HoSo_TaiSan').toUpperCase();
+      const rawCode = document.getElementById('fieldCode').value.trim();
+      if (!rawCode) {
+        alert('Vui lòng nhập Mã hồ sơ (ví dụ: S2606017) trước khi xuất file!');
+        document.getElementById('fieldCode').focus();
+        return;
+      }
+
+      // Làm sạch ký tự đặc biệt không hợp lệ cho tên thư mục Windows
+      const code = rawCode.replace(/[\\/:*?"<>|]/g, '_').toUpperCase();
       const zip = new JSZip();
+      
+      // Thư mục tổng mang tên Mã hồ sơ
       const rootFolder = zip.folder(code);
 
-      // Thêm file text tổng hợp
+      // File thông tin tổng hợp đặt tại thư mục tổng
       rootFolder.file(`${code}_ThongTin.txt`, getFormattedSummary());
 
-      // Hàm thêm ảnh vào từng thư mục con
-      const addImagesToFolder = (folderName, imgArray, prefix) => {
-        if (imgArray.length === 0) return;
-        const folder = rootFolder.folder(folderName);
-        imgArray.forEach((img, index) => {
-          const base64Data = img.dataUrl.split(',')[1];
-          folder.file(`${code}_${prefix}_${index + 1}.jpg`, base64Data, { base64: true });
-        });
-      };
+      // Tạo sẵn 3 thư mục con: HSPL, Tổng quan, Hiện trạng
+      const folderHSPL = rootFolder.folder('HSPL');
+      const folderTongQuan = rootFolder.folder('Tổng quan');
+      const folderHienTrang = rootFolder.folder('Hiện trạng');
 
-      addImagesToFolder('1_Ho_so_phap_ly', imagesState.phaply, 'PhapLy');
-      addImagesToFolder('2_Tong_quan', imagesState.tongquan, 'TongQuan');
-      addImagesToFolder('3_Hien_trang', imagesState.hientrang, 'HienTrang');
+      // 1. Đưa ảnh pháp lý và các file đính kèm (PDF, Word, Excel...) vào thư mục HSPL
+      imagesState.phaply.forEach((img, index) => {
+        const base64Data = img.dataUrl.split(',')[1];
+        folderHSPL.file(`${code}_HSPL_${index + 1}.jpg`, base64Data, { base64: true });
+      });
+
+      docsState.forEach((doc) => {
+        const base64Data = doc.dataUrl.split(',')[1];
+        folderHSPL.file(doc.name, base64Data, { base64: true });
+      });
+
+      // 2. Đưa ảnh vào thư mục Tổng quan
+      imagesState.tongquan.forEach((img, index) => {
+        const base64Data = img.dataUrl.split(',')[1];
+        folderTongQuan.file(`${code}_TongQuan_${index + 1}.jpg`, base64Data, { base64: true });
+      });
+
+      // 3. Đưa ảnh vào thư mục Hiện trạng
+      imagesState.hientrang.forEach((img, index) => {
+        const base64Data = img.dataUrl.split(',')[1];
+        folderHienTrang.file(`${code}_HienTrang_${index + 1}.jpg`, base64Data, { base64: true });
+      });
 
       const content = await zip.generateAsync({ type: 'blob' });
       saveAs(content, `${code}.zip`);
